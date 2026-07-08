@@ -214,7 +214,7 @@ async def run_codex_mcp_sub_query(
                         read_timeout_seconds=timedelta(seconds=timeout),
                     )
     except FileNotFoundError:
-        return False, "CLI backend 'codex' not found. Install it or use API fallback.", None
+        return False, "CLI backend 'codex' not found. Install Codex CLI.", None
     except Exception as e:
         return False, f"Codex MCP error: {e}", None
 

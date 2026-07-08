@@ -43,7 +43,7 @@ I need you to improve the documentation for Aleph, an MCP server for recursive L
 - The AI iteratively explores with search, peek, code execution
 - sub_query enables RLM-style recursive reasoning (chunk → query sub-agent → aggregate)
 - Works with Claude, GPT, Qwen, any MCP-compatible host
-- CLI backends (claude/codex/gemini) need no API key; API backend uses OpenAI-compatible endpoints
+- Recursive CLI backends are Codex and Claude Code; API, Gemini, and Kimi are not sub-query backends in this fork
 
 **Things to remove or tone down:**
 - Excessive emoji

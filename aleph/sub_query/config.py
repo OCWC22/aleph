@@ -9,7 +9,7 @@ from typing import Literal
 
 from ..settings import SubQueryEnvSettings
 
-BackendType = Literal["claude", "codex", "gemini", "kimi", "api", "auto"]
+BackendType = Literal["claude", "codex", "auto"]
 CodexMode = Literal["exec", "mcp"]
 
 DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1"
@@ -18,7 +18,7 @@ DEFAULT_API_BASE_URL_ENV = "ALEPH_SUB_QUERY_URL"
 DEFAULT_API_MODEL_ENV = "ALEPH_SUB_QUERY_MODEL"
 DEFAULT_TIMEOUT_ENV = "ALEPH_SUB_QUERY_TIMEOUT"
 DEFAULT_CLAUDE_MODEL = "opus"
-DEFAULT_CLAUDE_EFFORT = "low"
+DEFAULT_CLAUDE_EFFORT = "max"
 DEFAULT_CODEX_MODE: CodexMode = "mcp"
 DEFAULT_CODEX_MODEL = "gpt-5.4"
 DEFAULT_CODEX_REASONING_EFFORT = "low"
@@ -178,17 +178,20 @@ def detect_backend(config: SubQueryConfig | None = None) -> BackendType:
     """Auto-detect the best available backend."""
     cfg = config or DEFAULT_CONFIG
 
-    if cfg.backend != "auto":
+    if cfg.backend != "auto" and cfg.backend in ("claude", "codex"):
         return cfg.backend
 
     explicit_backend = (SubQueryEnvSettings().backend or "").lower().strip()
-    if explicit_backend in ("api", "claude", "codex", "gemini", "kimi"):
+    if explicit_backend in ("claude", "codex"):
         return explicit_backend  # type: ignore[return-value]
 
     if shutil.which("codex"):
         return "codex"
 
-    return "api"
+    if shutil.which("claude"):
+        return "claude"
+
+    return "codex"
 
 
 DEFAULT_CONFIG = SubQueryConfig()

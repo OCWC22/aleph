@@ -22,7 +22,7 @@ _ALLOWED_OPS: set[str] = {
     "finalize",
 }
 
-_ALLOWED_BACKENDS: set[str] = {"auto", "api", "claude", "codex", "gemini", "kimi"}
+_ALLOWED_BACKENDS: set[str] = {"auto", "claude", "codex"}
 
 
 def _require_positive_int(

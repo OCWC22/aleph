@@ -14,7 +14,7 @@ from .sub_query import (
     DEFAULT_CODEX_REASONING_EFFORT,
 )
 
-INSTALL_PROFILES = ("portable", "claude", "codex", "api")
+INSTALL_PROFILES = ("portable", "claude", "codex")
 DEFAULT_SUB_QUERY_PROFILE_TIMEOUT = 300.0
 
 
@@ -78,12 +78,7 @@ def profile_args(profile: str) -> list[str]:
             "--sub-query-codex-reasoning-effort",
             DEFAULT_CODEX_REASONING_EFFORT,
         ]
-    return [
-        "--sub-query-backend",
-        "api",
-        "--sub-query-timeout",
-        str(DEFAULT_SUB_QUERY_PROFILE_TIMEOUT),
-    ]
+    raise AssertionError(f"Unhandled install profile: {profile}")
 
 
 def install_profile_options() -> list[tuple[str, str]]:
@@ -99,10 +94,6 @@ def install_profile_options() -> list[tuple[str, str]]:
         (
             "codex",
             f"codex (Codex backend, model={DEFAULT_CODEX_MODEL}, effort={DEFAULT_CODEX_REASONING_EFFORT})",
-        ),
-        (
-            "api",
-            "api (force API backend; model/key handled separately)",
         ),
     ]
 

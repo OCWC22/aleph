@@ -1219,18 +1219,12 @@ async def test_sub_query_validation_failure():
 
 @pytest.mark.asyncio
 async def test_run_sub_aleph_does_not_auto_use_session_context(loaded_server):
-    response = AlephResponse(
-        answer="Line 1: Hello World",
-        success=True,
-        total_iterations=2,
-        max_depth_reached=1,
-        total_tokens=10,
-        total_cost_usd=0.01,
-        wall_time_seconds=0.1,
-        trajectory=[],
-    )
-    with patch.dict(os.environ, {"ALEPH_SUB_QUERY_BACKEND": "api"}, clear=True):
-        with patch("aleph.mcp.local_server.Aleph.complete", new=AsyncMock(return_value=response)) as mock_complete:
+    with patch.dict(os.environ, {"ALEPH_SUB_QUERY_BACKEND": "codex"}, clear=True):
+        with patch.object(
+            loaded_server,
+            "_run_internal_codex_mcp_query",
+            new=AsyncMock(return_value=(True, "Line 1: Hello World", "thread-1")),
+        ) as mock_run:
             result, meta = await loaded_server._run_sub_aleph(
                 query="What is line 1?",
                 context_slice=None,
@@ -1239,7 +1233,7 @@ async def test_run_sub_aleph_does_not_auto_use_session_context(loaded_server):
             )
     assert result.success is True
     assert meta["budget"].max_depth == 3
-    assert mock_complete.call_args.kwargs["context"] == ""
+    assert mock_run.call_args.kwargs["context_slice"] is None
     session = loaded_server._sessions["test"]
     assert session.evidence[-1].source == "sub_aleph"
 
@@ -1554,7 +1548,6 @@ def test_apply_sub_query_runtime_config_updates_timeout_and_env(sandbox_config):
     assert ok is True
     assert message == "Configuration updated."
     assert server.sub_query_config.cli_timeout_seconds == 45.0
-    assert server.sub_query_config.api_timeout_seconds == 45.0
 
 
 def test_apply_sub_query_runtime_config_rejects_invalid_backend(sandbox_config):

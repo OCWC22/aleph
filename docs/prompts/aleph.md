@@ -386,7 +386,7 @@ Sub-queries require a backend. Configure once per session:
 
 **Quick switch (REPL helper inside exec_python):**
 ```
-exec_python(code="set_backend('codex')")  # or 'claude', 'gemini', 'kimi', 'api'
+exec_python(code="set_backend('codex')")  # or 'claude'
 exec_python(code="print(get_config())")    # verify current settings
 ```
 
@@ -398,19 +398,16 @@ configure(sub_query_timeout=300)
 configure(sandbox_timeout=300)  # increase exec_python timeout for sub-query loops
 ```
 
-**Backend priority (auto mode):** codex → api
+**Backend priority (auto mode):** codex → claude → codex fallback
 
 **Per-call overrides:** `validate_regex` and `max_retries` in `sub_query_strict()` override env defaults.
 
-`claude`, `gemini`, and `kimi` remain available only when explicitly selected.
-In live Aleph dogfooding, `claude` and `gemini` both worked with shared-session
-MCP access, but `codex` was more reliable for exact-output and retry-sensitive
-tasks.
+`claude` remains available when explicitly selected. API, Gemini, and Kimi are
+not recursive backends in this fork.
 Recommended default: keep nested sub-queries on `codex`, even when the outer
 client is Claude Code. If a user explicitly wants all-Claude nested execution,
 switch to `claude` and set `sub_query_share_session=true`.
-When a user says "use claude backend" or "switch to gemini", call
-`set_backend()` or `configure()`.
+When a user says "use claude backend", call `set_backend()` or `configure()`.
 
 ## Tool Reference
 
@@ -514,7 +511,7 @@ The `configure()` tool adjusts runtime settings without restarting:
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `sub_query_backend` | string | `kimi`, `claude`, `codex`, `gemini`, `api`, `auto` |
+| `sub_query_backend` | string | `claude`, `codex`, `auto` |
 | `sub_query_share_session` | bool | Share live MCP context with sub-agents |
 | `sub_query_timeout` | float | Timeout in seconds for sub-query calls |
 | `sandbox_timeout` | float | Timeout in seconds for `exec_python` execution |

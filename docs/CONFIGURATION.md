@@ -14,17 +14,14 @@ programmatic configuration.
 | `ALEPH_OUTPUT_FEEDBACK`              | REPL output mode (`full` or `metadata`)          | `full`                        |
 | `ALEPH_MAX_RECIPE_CONCURRENCY`       | Max parallel `map_sub_query` tasks in recipes    | `10`                          |
 | `ALEPH_SUB_QUERY_BACKEND`            | Force sub-query backend                          | `auto`                        |
-| `ALEPH_SUB_QUERY_TIMEOUT`            | Sub-query timeout in seconds                     | CLI 300 / API 120             |
+| `ALEPH_SUB_QUERY_TIMEOUT`            | Sub-query timeout in seconds                     | `300`                         |
 | `ALEPH_SUB_QUERY_SHARE_SESSION`      | Share MCP session with CLI sub-agents            | `false`                       |
 | `ALEPH_SUB_QUERY_CLAUDE_MODEL`       | Claude CLI model alias/name                      | `opus`                        |
-| `ALEPH_SUB_QUERY_CLAUDE_EFFORT`      | Claude CLI effort                                | `low`                         |
+| `ALEPH_SUB_QUERY_CLAUDE_EFFORT`      | Claude Code CLI effort                           | `max`                         |
 | `ALEPH_SUB_QUERY_CODEX_MODE`         | Codex backend mode (`exec` or `mcp`)             | `mcp`                         |
 | `ALEPH_SUB_QUERY_CODEX_MODEL`        | Codex MCP model override                         | `gpt-5.4`                     |
 | `ALEPH_SUB_QUERY_CODEX_REASONING_EFFORT` | Codex MCP reasoning effort                    | `low`                         |
 | `ALEPH_SUB_QUERY_CODEX_PROFILE`      | Codex MCP profile override                       | --                            |
-| `ALEPH_SUB_QUERY_API_KEY`            | API key (fallback: `OPENAI_API_KEY`)             | --                            |
-| `ALEPH_SUB_QUERY_URL`                | API base URL (fallback: `OPENAI_BASE_URL`)       | `https://api.openai.com/v1`   |
-| `ALEPH_SUB_QUERY_MODEL`              | Model name (required for API)                    | --                            |
 | `ALEPH_SUB_QUERY_HTTP_HOST`          | Host for shared MCP session                      | `127.0.0.1`                   |
 | `ALEPH_SUB_QUERY_HTTP_PORT`          | Port for shared MCP session                      | `8765`                        |
 | `ALEPH_SUB_QUERY_HTTP_PATH`          | Path for shared MCP session                      | `/mcp`                        |
@@ -118,31 +115,26 @@ session ends.
 ## Sub-Query Configuration
 
 The `sub_query` tool spawns independent sub-agents for recursive reasoning. It
-can use an API backend (OpenAI-compatible) or a local CLI backend. Codex is the
-only auto-selected CLI backend; `claude`, `gemini`, and `kimi` remain available
-as explicit experimental overrides.
+uses local CLI backends only in this fork: Codex CLI or Claude Code CLI. API,
+Gemini, and Kimi are not recursive sub-query backends.
 
 ### Environment Variables
 
 | Variable                              | Description                                                   | Default                       |
 |---------------------------------------|---------------------------------------------------------------|-------------------------------|
-| `ALEPH_SUB_QUERY_BACKEND`            | Backend override (`auto`, `api`, `codex`, `gemini`, `kimi`, `claude`) | `auto`                        |
-| `ALEPH_SUB_QUERY_TIMEOUT`            | Timeout in seconds for CLI + API sub-queries                  | CLI 300 / API 120             |
+| `ALEPH_SUB_QUERY_BACKEND`            | Backend override (`auto`, `codex`, `claude`)                  | `auto`                        |
+| `ALEPH_SUB_QUERY_TIMEOUT`            | Timeout in seconds for CLI sub-queries                        | `300`                         |
 | `ALEPH_SUB_QUERY_SHARE_SESSION`      | Share MCP session with CLI sub-agents                         | `false`                       |
-| `ALEPH_SUB_QUERY_CLAUDE_MODEL`       | Claude CLI model alias/name                                     | `opus`                        |
-| `ALEPH_SUB_QUERY_CLAUDE_EFFORT`      | Claude CLI effort                                               | `low`                         |
+| `ALEPH_SUB_QUERY_CLAUDE_MODEL`       | Claude Code model alias/name                                  | `opus`                        |
+| `ALEPH_SUB_QUERY_CLAUDE_EFFORT`      | Claude Code effort                                            | `max`                         |
 | `ALEPH_SUB_QUERY_CODEX_MODE`         | Route codex through `codex exec` or `codex mcp-server`        | `mcp`                         |
 | `ALEPH_SUB_QUERY_CODEX_MODEL`        | Codex MCP model override                                       | `gpt-5.4`                     |
 | `ALEPH_SUB_QUERY_CODEX_REASONING_EFFORT` | Codex MCP reasoning effort                                | `low`                         |
 | `ALEPH_SUB_QUERY_CODEX_PROFILE`      | Codex MCP profile override                                     | (unset)                       |
-| `ALEPH_SUB_QUERY_GEMINI_SANDBOX`     | Re-enable Gemini CLI sandboxing for sub-queries               | `false`                       |
 | `ALEPH_SUB_QUERY_HTTP_HOST`          | Host for shared MCP session                                   | `127.0.0.1`                   |
 | `ALEPH_SUB_QUERY_HTTP_PORT`          | Port for shared MCP session                                   | `8765`                        |
 | `ALEPH_SUB_QUERY_HTTP_PATH`          | Path for shared MCP session                                   | `/mcp`                        |
 | `ALEPH_SUB_QUERY_MCP_SERVER_NAME`    | MCP server name exposed to sub-agents                         | `aleph_shared`                |
-| `ALEPH_SUB_QUERY_API_KEY`            | API key for OpenAI-compatible providers                       | `OPENAI_API_KEY`              |
-| `ALEPH_SUB_QUERY_URL`                | API base URL                                                  | `OPENAI_BASE_URL` or OpenAI   |
-| `ALEPH_SUB_QUERY_MODEL`              | API model name                                                | (required)                    |
 | `ALEPH_SUB_QUERY_VALIDATION_REGEX`   | Default validation regex for strict output                    | (unset)                       |
 | `ALEPH_SUB_QUERY_MAX_RETRIES`        | Default retries after validation failure                      | `0`                           |
 | `ALEPH_SUB_QUERY_RETRY_PROMPT`       | Retry prompt suffix                                           | (default text)                |
@@ -151,10 +143,9 @@ as explicit experimental overrides.
 
 When `ALEPH_SUB_QUERY_BACKEND` is not set or set to `auto`:
 
-1. **codex CLI** -- if installed (uses OpenAI subscription)
-2. **API** -- if any API credentials are available (fallback)
-
-`gemini`, `claude`, and `kimi` remain available only when explicitly selected.
+1. **codex CLI** -- if installed
+2. **Claude Code CLI** -- if installed
+3. **codex** -- deterministic fallback, so missing CLI setup fails loudly
 
 ### Shared-Session Architecture
 
@@ -169,7 +160,6 @@ The injection mechanism varies by CLI:
 |---------|---------------------------------------|
 | `codex` | Native Codex MCP config overrides via `codex mcp-server` |
 | `claude` | Temp JSON file via `--mcp-config` and `--strict-mcp-config` |
-| `gemini` | Temp JSON file via `GEMINI_CLI_SYSTEM_SETTINGS_PATH` |
 
 Codex is the simplest and best-supported path because it accepts the live MCP
 server natively and avoids temp-file isolation hacks.
@@ -189,30 +179,25 @@ aleph-rlm install --profile portable
 Profiles:
 
 - `portable`: do not pin a nested backend
-- `claude`: backend=`claude`, share-session=`true`, timeout=`300`, model=`opus`, effort=`low`
+- `claude`: backend=`claude`, share-session=`true`, timeout=`300`, model=`opus`, effort=`max`
 - `codex`: backend=`codex`, share-session=`true`, timeout=`300`, mode=`mcp`, model=`gpt-5.4`, reasoning=`low`
-- `api`: backend=`api`, timeout=`300`
 
 ### Selection Precedence
 
 Aleph resolves the sub-query backend in this order:
 
 1. Programmatic config (`SubQueryConfig(backend=...)` or `configure(sub_query_backend=...)`)
-2. `ALEPH_SUB_QUERY_BACKEND` when set to a concrete backend
-3. Auto-detection: `codex` -> `api`
+2. `ALEPH_SUB_QUERY_BACKEND` when set to `codex` or `claude`
+3. Auto-detection: `codex` -> `claude` -> `codex`
 
 `aleph-rlm install` and `aleph-rlm configure` now make the nested backend an
-explicit profile choice. Auto mode inside Aleph itself still resolves
-`codex -> api`, but generated install configs no longer silently pin Codex.
+explicit profile choice.
 
 ### Force a Specific Backend
 
 ```bash
-export ALEPH_SUB_QUERY_BACKEND=api      # Force API backend
-export ALEPH_SUB_QUERY_BACKEND=claude   # Force Claude CLI
+export ALEPH_SUB_QUERY_BACKEND=claude   # Force Claude Code CLI
 export ALEPH_SUB_QUERY_BACKEND=codex    # Force Codex CLI
-export ALEPH_SUB_QUERY_BACKEND=gemini   # Force Gemini CLI
-export ALEPH_SUB_QUERY_BACKEND=kimi     # Force Kimi CLI
 export ALEPH_SUB_QUERY_BACKEND=auto     # Return to auto selection
 ```
 
@@ -224,7 +209,7 @@ These flags set environment variables before the MCP server starts:
 aleph --sub-query-backend claude
 aleph --sub-query-timeout 90
 aleph --sub-query-share-session true
-aleph --sub-query-claude-model opus --sub-query-claude-effort low
+aleph --sub-query-claude-model opus --sub-query-claude-effort max
 aleph --sub-query-codex-model gpt-5.4 --sub-query-codex-reasoning-effort low
 
 # Combined
@@ -243,7 +228,7 @@ mcp__aleph__configure(sub_query_timeout=90, sub_query_share_session=True)
 **REPL helpers:**
 
 ```python
-set_backend("gemini")
+set_backend("codex")
 get_config()
 ```
 
@@ -252,7 +237,6 @@ get_config()
 Users can ask the LLM to switch backends naturally:
 
 - "Use the Claude backend for sub-queries"
-- "Switch to Gemini"
 - "aleph sub-query codex"
 
 The LLM calls `set_backend("claude")` or `configure(sub_query_backend="claude")`
@@ -263,73 +247,14 @@ The LLM calls `set_backend("claude")` or `configure(sub_query_backend="claude")`
 | Backend   | Status in Aleph | What it is best for |
 |-----------|-----------------|---------------------|
 | `codex`   | First-class, validated default | Nested MCP sub-queries, shared-session recursion, exact-output and retry-sensitive work |
-| `api`     | Supported fallback | OpenAI-compatible endpoints and custom hosted models |
-| `claude`  | Explicit stable fallback | General sub-queries when Codex is unavailable; shared-session worked in live tests with clean isolation, but output is slightly more formatted and runs are stateless |
-| `gemini`  | Explicit experimental override | General sub-queries with live Aleph MCP access; accurate but noisier, and depends on Aleph's headless JSON + extension-free launch |
-| `kimi`    | Explicit experimental override | Available for manual use, but not validated as reliable in the current Aleph dogfood runs |
-
-### API Backend Configuration
-
-The API backend supports any **OpenAI-compatible** endpoint:
-
-| Variable                  | Purpose   | Fallback                                      |
-|---------------------------|-----------|-----------------------------------------------|
-| `ALEPH_SUB_QUERY_API_KEY` | API key  | `OPENAI_API_KEY`                               |
-| `ALEPH_SUB_QUERY_URL`     | Base URL | `OPENAI_BASE_URL` or `https://api.openai.com/v1`|
-| `ALEPH_SUB_QUERY_MODEL`   | Model    | (required)                                     |
-
-**Precedence:** `ALEPH_SUB_QUERY_URL` overrides `OPENAI_BASE_URL`. If neither
-is set, Aleph uses `https://api.openai.com/v1`.
-
-**Examples:**
-
-```bash
-# OpenAI
-export ALEPH_SUB_QUERY_API_KEY=sk-...
-export ALEPH_SUB_QUERY_MODEL=your-model-name
-
-# Groq (fast inference)
-export ALEPH_SUB_QUERY_API_KEY=gsk_...
-export ALEPH_SUB_QUERY_URL=https://api.groq.com/openai/v1
-export ALEPH_SUB_QUERY_MODEL=llama-3.3-70b-versatile
-
-# Together AI
-export ALEPH_SUB_QUERY_API_KEY=...
-export ALEPH_SUB_QUERY_URL=https://api.together.xyz/v1
-export ALEPH_SUB_QUERY_MODEL=meta-llama/Llama-3-70b-chat-hf
-
-# DeepSeek
-export ALEPH_SUB_QUERY_API_KEY=...
-export ALEPH_SUB_QUERY_URL=https://api.deepseek.com/v1
-export ALEPH_SUB_QUERY_MODEL=deepseek-chat
-
-# Ollama (local) -- make sure the server is running
-export ALEPH_SUB_QUERY_API_KEY=ollama   # any non-empty value
-export ALEPH_SUB_QUERY_URL=http://localhost:11434/v1
-export ALEPH_SUB_QUERY_MODEL=llama3.2
-
-# LM Studio (local) -- make sure the server is running
-export ALEPH_SUB_QUERY_API_KEY=lm-studio   # any non-empty value
-export ALEPH_SUB_QUERY_URL=http://localhost:1234/v1
-export ALEPH_SUB_QUERY_MODEL=local-model
-```
-
-**Using OPENAI_* fallbacks:**
-
-If you already have `OPENAI_API_KEY` and `OPENAI_BASE_URL` set, you only need
-the model:
-
-```bash
-export ALEPH_SUB_QUERY_MODEL=your-model-name
-```
+| `claude`  | Stable fallback | All-Claude nested execution via Claude Code CLI with `opus` and `max` effort |
 
 ### CLI Backend Notes
 
 | Backend   | Install                                              | Spawns                                         |
 |-----------|------------------------------------------------------|------------------------------------------------|
-| `claude`  | `npm install -g @anthropic-ai/claude-code`           | `claude -p --model opus --effort low "prompt" --dangerously-skip-permissions --no-session-persistence --output-format json` |
+| `claude`  | `npm install -g @anthropic-ai/claude-code`           | `claude -p --model opus --effort max "prompt" --dangerously-skip-permissions --no-session-persistence --output-format json` |
 | `codex`   | OpenAI Codex CLI                                     | `codex exec --full-auto "prompt"` or `codex mcp-server` |
-| `gemini`  | `npm install -g @google/gemini-cli`                  | `gemini -y --sandbox=false --extensions "" -o json -p "prompt"` |
 
 For nested Codex MCP sub-queries:
 
@@ -349,17 +274,13 @@ For an all-Claude setup:
 ```bash
 export ALEPH_SUB_QUERY_BACKEND=claude
 export ALEPH_SUB_QUERY_CLAUDE_MODEL=opus
-export ALEPH_SUB_QUERY_CLAUDE_EFFORT=low
+export ALEPH_SUB_QUERY_CLAUDE_EFFORT=max
 export ALEPH_SUB_QUERY_SHARE_SESSION=true
 ```
 
 Claude receives the live Aleph server through a temp `--mcp-config` file and
 `--strict-mcp-config`, which keeps the nested run isolated from unrelated user
 MCP servers.
-
-For the explicit Gemini override, Aleph also launches Gemini with
-`--extensions ""` so nested sub-queries do not inherit unrelated user
-extensions from `~/.gemini`.
 
 ---
 
@@ -437,11 +358,7 @@ aleph --tool-docs full
   "mcpServers": {
     "aleph": {
       "command": "aleph",
-      "args": ["--enable-actions", "--tool-docs", "concise"],
-      "env": {
-        "ALEPH_SUB_QUERY_API_KEY": "${ALEPH_SUB_QUERY_API_KEY}",
-        "ALEPH_SUB_QUERY_MODEL": "${ALEPH_SUB_QUERY_MODEL}"
-      }
+      "args": ["--enable-actions", "--tool-docs", "concise"]
     }
   }
 }
@@ -629,15 +546,11 @@ budget = Budget(
 Create a `.env` file in your project root:
 
 ```bash
-# Sub-query API configuration (OpenAI-compatible)
-ALEPH_SUB_QUERY_API_KEY=sk-...
-ALEPH_SUB_QUERY_MODEL=your-model-name
-
-# Optional: custom endpoint
-# ALEPH_SUB_QUERY_URL=https://api.groq.com/openai/v1
-
-# Or use CLI backend (no API key needed)
+# Recursive sub-query backend
 # ALEPH_SUB_QUERY_BACKEND=claude
+# ALEPH_SUB_QUERY_CLAUDE_MODEL=opus
+# ALEPH_SUB_QUERY_CLAUDE_EFFORT=max
+# ALEPH_SUB_QUERY_SHARE_SESSION=true
 
 # Optional: strict output validation + retries
 # ALEPH_SUB_QUERY_VALIDATION_REGEX=^[-*]
@@ -664,18 +577,15 @@ integration).
 
    ```bash
    # Which CLI tools are available?
-   which claude codex gemini
-
-   # Are API credentials set?
-   echo $ALEPH_SUB_QUERY_API_KEY $OPENAI_API_KEY
+   which claude codex
    ```
 
 2. Force a specific backend to test:
 
    ```bash
-   export ALEPH_SUB_QUERY_BACKEND=api
-   export ALEPH_SUB_QUERY_API_KEY=sk-...
-   export ALEPH_SUB_QUERY_MODEL=your-model-name
+   export ALEPH_SUB_QUERY_BACKEND=claude
+   export ALEPH_SUB_QUERY_CLAUDE_MODEL=opus
+   export ALEPH_SUB_QUERY_CLAUDE_EFFORT=max
    ```
 
 3. Check logs for errors in the MCP client.

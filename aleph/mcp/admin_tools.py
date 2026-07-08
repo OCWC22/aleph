@@ -23,7 +23,7 @@ def register_admin_tools(
 
     @_tool()
     async def configure(
-        sub_query_backend: Literal["api", "claude", "codex", "gemini", "kimi", "auto"] | None = None,
+        sub_query_backend: Literal["claude", "codex", "auto"] | None = None,
         sub_query_share_session: bool | None = None,
         sub_query_timeout: float | None = None,
         max_cmd_seconds: float | None = None,

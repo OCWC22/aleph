@@ -16,7 +16,6 @@ from ..observability import traced_span
 from ..prompts.system import DEFAULT_SYSTEM_PROMPT
 from ..providers.registry import get_provider
 from ..sub_query import detect_backend
-from ..sub_query.api_backend import run_api_sub_query
 from ..sub_query.cli_backend import CLI_BACKENDS, run_cli_sub_query
 from ..sub_query.codex_mcp_backend import (
     build_codex_mcp_tool_call,
@@ -57,7 +56,7 @@ __all__ = [
 
 _FINAL_RE = re.compile(r"FINAL\((.*?)\)", re.DOTALL)
 _FINAL_VAR_RE = re.compile(r"FINAL_VAR\((.*?)\)", re.DOTALL)
-_SHARED_SESSION_BACKENDS = {"claude", "codex", "gemini", "kimi"}
+_SHARED_SESSION_BACKENDS = {"claude", "codex"}
 
 
 def extract_final_answer(text: str) -> tuple[str, bool]:
@@ -355,7 +354,7 @@ async def run_sub_query(
     if backend == "auto":
         resolved_backend = detect_backend(owner.sub_query_config)
 
-    allowed_backends = {"auto", "api", *CLI_BACKENDS}
+    allowed_backends = {"auto", *CLI_BACKENDS}
     if resolved_backend not in allowed_backends:
         allowed_list = ", ".join(sorted(allowed_backends))
         return (
@@ -481,18 +480,10 @@ async def run_sub_query(
                             codex_profile=owner.sub_query_config.codex_profile,
                         )
                 else:
-                    success, output = await run_api_sub_query(
-                        prompt=run_prompt,
-                        context_slice=context_slice,
-                        model=owner.sub_query_config.api_model,
-                        api_key_env=owner.sub_query_config.api_key_env,
-                        api_base_url_env=owner.sub_query_config.api_base_url_env,
-                        api_model_env=owner.sub_query_config.api_model_env,
-                        timeout=owner.sub_query_config.api_timeout_seconds,
-                        system_prompt=owner.sub_query_config.system_prompt
-                        if owner.sub_query_config.include_system_prompt
-                        else None,
-                        max_context_chars=owner.sub_query_config.max_context_chars,
+                    success = False
+                    output = (
+                        f"Unsupported backend '{resolved_backend}'. "
+                        "This fork only supports Codex CLI and Claude Code CLI sub-queries."
                     )
 
                 if not success:

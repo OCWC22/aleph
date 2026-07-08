@@ -26,11 +26,10 @@ from .codex_mcp_backend import run_codex_mcp_sub_query
 __all__ = ["run_cli_sub_query", "CLI_BACKENDS"]
 
 
-CLI_BACKENDS = ("claude", "codex", "gemini", "kimi")
+CLI_BACKENDS = ("claude", "codex")
 DEFAULT_MAX_CONTEXT_CHARS = 20_000
 
 _KEEP_MCP_CONFIG_ENV = "ALEPH_SUB_QUERY_KEEP_MCP_CONFIG"
-_GEMINI_SANDBOX_ENV = "ALEPH_SUB_QUERY_GEMINI_SANDBOX"
 
 
 def _env_bool(name: str, default: bool = False) -> bool:
@@ -45,15 +44,6 @@ def _track_cleanup(path: Path, cleanup_paths: list[Path]) -> None:
         print(f"[aleph] Keeping MCP config: {path}", file=sys.stderr)
     else:
         cleanup_paths.append(path)
-
-
-def _gemini_sandbox_enabled() -> bool:
-    return _env_bool(_GEMINI_SANDBOX_ENV, False)
-
-
-def _gemini_base_cmd() -> list[str]:
-    sandbox = "true" if _gemini_sandbox_enabled() else "false"
-    return ["gemini", "-y", f"--sandbox={sandbox}", "--extensions", ""]
 
 
 def _extract_tail_json_object(text: str) -> dict[str, object] | None:
@@ -89,17 +79,13 @@ def _normalize_cli_output(backend: str, output: str) -> str:
         result = payload.get("result")
         if isinstance(result, str) and result.strip():
             return result.strip()
-    if backend == "gemini":
-        result = payload.get("response")
-        if isinstance(result, str) and result.strip():
-            return result.strip()
     return output
 
 
 async def run_cli_sub_query(
     prompt: str,
     context_slice: str | None = None,
-    backend: Literal["claude", "codex", "gemini", "kimi"] = "claude",
+    backend: Literal["claude", "codex"] = "claude",
     timeout: float = 300.0,
     cwd: Path | None = None,
     max_output_chars: int = 50_000,
@@ -188,7 +174,7 @@ async def run_cli_sub_query(
                 claude_effort=resolved_claude_effort,
             )
     except FileNotFoundError:
-        return False, f"CLI backend '{backend}' not found. Install it or use API fallback."
+        return False, f"CLI backend '{backend}' not found. Install Codex CLI or Claude Code CLI."
     except Exception as e:
         return False, f"CLI error: {e}"
 
@@ -212,28 +198,6 @@ def _codex_mcp_overrides(
             ]
         )
     return overrides
-
-
-def _gemini_env_for_mcp(
-    mcp_server_url: str,
-    mcp_server_name: str,
-    trust_mcp_server: bool,
-) -> tuple[dict[str, str], Path]:
-    env = os.environ.copy()
-    payload = {
-        "mcpServers": {
-            mcp_server_name: {
-                "type": "http",
-                "url": mcp_server_url,
-                "trust": trust_mcp_server,
-            }
-        }
-    }
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
-        json.dump(payload, f, ensure_ascii=True, indent=2)
-        settings_path = Path(f.name)
-    env["GEMINI_CLI_SYSTEM_SETTINGS_PATH"] = str(settings_path)
-    return env, settings_path
 
 
 def _claude_mcp_config(
@@ -303,21 +267,6 @@ async def _run_with_arg(
         if mcp_server_url:
             overrides = _codex_mcp_overrides(mcp_server_url, mcp_server_name, trust_mcp_server)
         cmd = ["codex", *overrides, "exec", "--skip-git-repo-check", "--full-auto", prompt]
-    elif backend == "gemini":
-        # Google Gemini CLI: use headless prompt mode instead of positional
-        # interactive mode, otherwise the CLI may relaunch into its sandbox path.
-        if mcp_server_url:
-            env, settings_path = _gemini_env_for_mcp(
-                mcp_server_url, mcp_server_name, trust_mcp_server
-            )
-            _track_cleanup(settings_path, cleanup_paths)
-        cmd = [*_gemini_base_cmd(), "-o", "json", "-p", prompt]
-    elif backend == "kimi":
-        # Kimi CLI: --print --final-message-only for clean text output (implies --yolo)
-        mcp_args_kimi: list[str] = []
-        if mcp_server_url:
-            mcp_args_kimi = ["--mcp-config", json.dumps({"mcpServers": {mcp_server_name: {"type": "http", "url": mcp_server_url}}})]
-        cmd = ["kimi", "--print", "--final-message-only", *mcp_args_kimi, "-p", prompt]
     else:
         return False, f"Unknown CLI backend: {backend}"
 
@@ -406,22 +355,6 @@ async def _run_with_tempfile(
             if mcp_server_url:
                 overrides = _codex_mcp_overrides(mcp_server_url, mcp_server_name, trust_mcp_server)
             cmd = ["codex", *overrides, "exec", "--skip-git-repo-check", "--full-auto", "-"]
-            stdin_data = prompt.encode("utf-8")
-        elif backend == "gemini":
-            # Gemini headless mode appends stdin to the explicit prompt.
-            if mcp_server_url:
-                env, settings_path = _gemini_env_for_mcp(
-                    mcp_server_url, mcp_server_name, trust_mcp_server
-                )
-                _track_cleanup(settings_path, cleanup_paths)
-            cmd = [*_gemini_base_cmd(), "-o", "json", "-p", ""]
-            stdin_data = prompt.encode("utf-8")
-        elif backend == "kimi":
-            # Kimi: --print --final-message-only for clean text, reads prompt via stdin
-            mcp_args_kimi: list[str] = []
-            if mcp_server_url:
-                mcp_args_kimi = ["--mcp-config", json.dumps({"mcpServers": {mcp_server_name: {"type": "http", "url": mcp_server_url}}})]
-            cmd = ["kimi", "--print", "--final-message-only", *mcp_args_kimi]
             stdin_data = prompt.encode("utf-8")
         else:
             return False, f"Unknown CLI backend: {backend}"

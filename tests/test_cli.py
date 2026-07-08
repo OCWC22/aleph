@@ -135,17 +135,17 @@ class TestIsClientInstalled:
 class TestDefaultInstallProfileChoice:
     def test_prefers_claude_when_available(self) -> None:
         with patch("aleph.cli._find_claude_cli", return_value="claude"):
-            assert _default_install_profile_choice(["portable", "claude", "codex", "api"]) == 1
+            assert _default_install_profile_choice(["portable", "claude", "codex"]) == 1
 
     def test_falls_back_to_codex_when_claude_missing(self) -> None:
         with patch("aleph.cli._find_claude_cli", return_value=None):
             with patch("shutil.which", side_effect=lambda name: "/usr/bin/codex" if name == "codex" else None):
-                assert _default_install_profile_choice(["portable", "claude", "codex", "api"]) == 2
+                assert _default_install_profile_choice(["portable", "claude", "codex"]) == 2
 
     def test_falls_back_to_portable_when_no_cli_available(self) -> None:
         with patch("aleph.cli._find_claude_cli", return_value=None):
             with patch("shutil.which", return_value=None):
-                assert _default_install_profile_choice(["portable", "claude", "codex", "api"]) == 0
+                assert _default_install_profile_choice(["portable", "claude", "codex"]) == 0
 
 
 class TestCollectInstallConfig:
@@ -185,7 +185,7 @@ class TestCollectInstallConfig:
 
 
 class TestLocalServerCli:
-    def test_help_lists_kimi_backend(self) -> None:
+    def test_help_lists_only_codex_and_claude_backends(self) -> None:
         repo_root = Path(__file__).resolve().parents[1]
         result = subprocess.run(
             [sys.executable, "-m", "aleph.mcp.local_server", "--help"],
@@ -196,7 +196,10 @@ class TestLocalServerCli:
         )
 
         assert result.returncode == 0
-        assert "kimi" in result.stdout
+        assert "codex" in result.stdout
+        assert "claude" in result.stdout
+        assert "gemini" not in result.stdout
+        assert "kimi" not in result.stdout
 
 
 class TestInstallProfiles:

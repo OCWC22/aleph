@@ -32,7 +32,7 @@ Why Aleph:
 
 ```bash
 pip install "aleph-rlm[mcp]"
-aleph-rlm install --profile claude   # or: codex, portable, api
+aleph-rlm install --profile claude   # or: codex, portable
 aleph-rlm doctor                     # verify everything is wired up
 ```
 
@@ -78,9 +78,8 @@ reasoning.
 | Profile | What it pins |
 |---------|-------------|
 | `portable` | No nested backend — you choose later or rely on auto-detection |
-| `claude` | Claude CLI: `--model opus`, `--effort low`, shared session enabled |
+| `claude` | Claude Code CLI: `--model opus`, `--effort max`, shared session enabled |
 | `codex` | Codex MCP: `gpt-5.4`, low reasoning effort, shared session enabled |
-| `api` | OpenAI-compatible API — set `ALEPH_SUB_QUERY_API_KEY` and `ALEPH_SUB_QUERY_MODEL` |
 
 ```bash
 aleph-rlm install claude-code --profile claude

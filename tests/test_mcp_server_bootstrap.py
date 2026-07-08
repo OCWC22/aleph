@@ -38,7 +38,6 @@ def test_apply_server_env_overrides_sets_sub_query_and_swarm_env():
         sub_query_backend="codex",
         sub_query_timeout=42.0,
         sub_query_share_session=False,
-        sub_query_api_model="gpt-4.1-mini",
         sub_query_claude_model="claude-test",
         sub_query_claude_effort="medium",
         sub_query_codex_mode="exec",
@@ -60,7 +59,6 @@ def test_apply_server_env_overrides_sets_sub_query_and_swarm_env():
         assert os.environ["ALEPH_SUB_QUERY_BACKEND"] == "codex"
         assert os.environ["ALEPH_SUB_QUERY_TIMEOUT"] == "42.0"
         assert os.environ["ALEPH_SUB_QUERY_SHARE_SESSION"] == "false"
-        assert os.environ["ALEPH_SUB_QUERY_MODEL"] == "gpt-4.1-mini"
         assert os.environ["ALEPH_SUB_QUERY_CLAUDE_MODEL"] == "claude-test"
         assert os.environ["ALEPH_SUB_QUERY_CLAUDE_EFFORT"] == "medium"
         assert os.environ["ALEPH_SUB_QUERY_CODEX_MODE"] == "exec"

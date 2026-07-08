@@ -31,10 +31,7 @@ def get_sub_query_config_snapshot(
     return {
         "sub_query_backend": backend_display,
         "sub_query_backend_resolved": detect_backend(config),
-        "sub_query_timeout_seconds": {
-            "cli": config.cli_timeout_seconds,
-            "api": config.api_timeout_seconds,
-        },
+        "sub_query_timeout_seconds": config.cli_timeout_seconds,
         "sub_query_share_session": (
             env_settings.share_session if env_settings.share_session is not None else False
         ),
@@ -60,7 +57,7 @@ def apply_sub_query_runtime_config(
     sub_query_timeout: float | None = None,
     sub_query_share_session: bool | None = None,
 ) -> tuple[bool, str]:
-    allowed_backends = {"auto", "api", *cli_backends}
+    allowed_backends = {"auto", *cli_backends}
 
     if sub_query_backend is not None:
         backend = sub_query_backend.strip().lower()
@@ -74,7 +71,6 @@ def apply_sub_query_runtime_config(
         if sub_query_timeout <= 0:
             return False, "sub_query_timeout must be greater than 0."
         config.cli_timeout_seconds = sub_query_timeout
-        config.api_timeout_seconds = sub_query_timeout
         os.environ["ALEPH_SUB_QUERY_TIMEOUT"] = str(sub_query_timeout)
 
     if sub_query_share_session is not None:
@@ -90,7 +86,6 @@ def apply_sub_query_cli_env_overrides(
     sub_query_backend: str | None = None,
     sub_query_timeout: float | None = None,
     sub_query_share_session: bool | None = None,
-    sub_query_api_model: str | None = None,
     sub_query_claude_model: str | None = None,
     sub_query_claude_effort: str | None = None,
     sub_query_codex_mode: str | None = None,
@@ -109,7 +104,6 @@ def apply_sub_query_cli_env_overrides(
             if sub_query_share_session is not None
             else None
         ),
-        "ALEPH_SUB_QUERY_MODEL": sub_query_api_model,
         "ALEPH_SUB_QUERY_CLAUDE_MODEL": sub_query_claude_model,
         "ALEPH_SUB_QUERY_CLAUDE_EFFORT": sub_query_claude_effort,
         "ALEPH_SUB_QUERY_CODEX_MODE": sub_query_codex_mode,

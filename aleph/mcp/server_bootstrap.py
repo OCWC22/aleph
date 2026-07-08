@@ -116,12 +116,12 @@ def build_server_argument_parser(
     parser.add_argument(
         "--sub-query-backend",
         type=str,
-        choices=["codex", "claude", "gemini", "kimi", "api", "auto"],
+        choices=["codex", "claude", "auto"],
         default=None,
         help=(
             "Override sub-query backend "
-            "(codex|claude|gemini|kimi|api|auto). "
-            "Auto mode only selects codex or api; other CLI backends are explicit experimental overrides."
+            "(codex|claude|auto). "
+            "This fork only dispatches recursive sub-queries through Codex CLI or Claude Code CLI."
         ),
     )
     parser.add_argument(
@@ -135,12 +135,6 @@ def build_server_argument_parser(
         type=parse_bool_flag,
         default=None,
         help="Share MCP session with CLI sub-agents (true/false).",
-    )
-    parser.add_argument(
-        "--sub-query-api-model",
-        type=str,
-        default=None,
-        help="Pin the API backend model (sets ALEPH_SUB_QUERY_MODEL).",
     )
     parser.add_argument(
         "--sub-query-claude-model",
@@ -238,7 +232,6 @@ def apply_server_env_overrides(args: argparse.Namespace) -> None:
         sub_query_backend=args.sub_query_backend,
         sub_query_timeout=args.sub_query_timeout,
         sub_query_share_session=args.sub_query_share_session,
-        sub_query_api_model=args.sub_query_api_model,
         sub_query_claude_model=args.sub_query_claude_model,
         sub_query_claude_effort=args.sub_query_claude_effort,
         sub_query_codex_mode=args.sub_query_codex_mode,

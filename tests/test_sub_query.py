@@ -50,13 +50,13 @@ class TestSubQueryConfig:
 
     def test_custom_config(self):
         config = SubQueryConfig(
-            backend="api",
+            backend="codex",
             max_context_chars=50_000,
             api_model="gpt-4o",
             validation_regex=r"^OK:",
             max_retries=2,
         )
-        assert config.backend == "api"
+        assert config.backend == "codex"
         assert config.max_context_chars == 50_000
         assert config.api_model == "gpt-4o"
         assert config.validation_regex == r"^OK:"
@@ -67,14 +67,14 @@ class TestSubQueryConfig:
             os.environ,
             {
                 "ALEPH_SUB_QUERY_CLAUDE_MODEL": "opus",
-                "ALEPH_SUB_QUERY_CLAUDE_EFFORT": "low",
+                "ALEPH_SUB_QUERY_CLAUDE_EFFORT": "max",
             },
             clear=True,
         ):
             config = SubQueryConfig()
 
         assert config.claude_model == "opus"
-        assert config.claude_effort == "low"
+        assert config.claude_effort == "max"
 
     def test_programmatic_claude_config_beats_env(self):
         with patch.dict(
@@ -167,7 +167,8 @@ class TestDetectBackend:
     Priority order (Codex-first):
     1. ALEPH_SUB_QUERY_BACKEND env var (explicit override)
     2. codex CLI (if installed)
-    3. API fallback (will error with helpful message)
+    3. claude CLI
+    4. codex fallback (will error with helpful message if Codex is missing)
     """
 
     def test_detect_backend_cli_preferred_with_aleph_key(self):
@@ -191,33 +192,30 @@ class TestDetectBackend:
                 mock_which.return_value = "/usr/bin/something"
                 assert detect_backend() == "codex"
 
-    def test_detect_backend_explicit_override_api(self):
-        """ALEPH_SUB_QUERY_BACKEND=api should force API even without credentials."""
+    def test_detect_backend_ignores_removed_api_override(self):
+        """ALEPH_SUB_QUERY_BACKEND=api is no longer a valid recursive backend."""
         with patch.dict(os.environ, {"ALEPH_SUB_QUERY_BACKEND": "api"}, clear=True):
-            assert detect_backend() == "api"
+            with patch("aleph.sub_query.config.shutil.which") as mock_which:
+                mock_which.side_effect = lambda x: "/usr/bin/codex" if x == "codex" else None
+                assert detect_backend() == "codex"
 
     def test_detect_backend_respects_programmatic_config(self):
         """SubQueryConfig.backend should override env auto-detection."""
         with patch.dict(os.environ, {}, clear=True):
             with patch("aleph.sub_query.config.shutil.which", return_value="/usr/bin/codex"):
-                assert detect_backend(SubQueryConfig(backend="api")) == "api"
+                assert detect_backend(SubQueryConfig(backend="claude")) == "claude"
 
     def test_detect_backend_explicit_override_claude(self):
         """Claude stays available when explicitly selected."""
         with patch.dict(os.environ, {"ALEPH_SUB_QUERY_BACKEND": "claude"}, clear=True):
             assert detect_backend() == "claude"
 
-    def test_detect_backend_explicit_override_gemini(self):
-        """Gemini stays available when explicitly selected."""
-        with patch.dict(os.environ, {"ALEPH_SUB_QUERY_BACKEND": "gemini"}, clear=True):
-            assert detect_backend() == "gemini"
-
-    def test_detect_backend_does_not_auto_select_claude(self):
-        """Auto mode should fall back to API instead of selecting Claude."""
+    def test_detect_backend_auto_selects_claude_after_codex(self):
+        """Auto mode should select Claude when Codex is not available."""
         with patch.dict(os.environ, {}, clear=True):
             with patch("aleph.sub_query.config.shutil.which") as mock_which:
                 mock_which.side_effect = lambda x: "/usr/bin/claude" if x == "claude" else None
-                assert detect_backend() == "api"
+                assert detect_backend() == "claude"
 
     def test_detect_backend_codex_when_available(self):
         """Codex CLI should be used when available."""
@@ -227,18 +225,18 @@ class TestDetectBackend:
                 assert detect_backend() == "codex"
 
     def test_detect_backend_does_not_auto_select_gemini(self):
-        """Auto mode should fall back to API instead of selecting Gemini."""
+        """Gemini is not selected in this fork."""
         with patch.dict(os.environ, {}, clear=True):
             with patch("aleph.sub_query.config.shutil.which") as mock_which:
                 mock_which.side_effect = lambda x: "/usr/bin/gemini" if x == "gemini" else None
-                assert detect_backend() == "api"
+                assert detect_backend() == "codex"
 
-    def test_detect_backend_api_fallback(self):
-        """API fallback when nothing else available (will error with helpful message)."""
+    def test_detect_backend_codex_fallback(self):
+        """Codex remains the deterministic fallback when no CLI is detected."""
         with patch.dict(os.environ, {}, clear=True):
             with patch("aleph.sub_query.config.shutil.which") as mock_which:
                 mock_which.return_value = None
-                assert detect_backend() == "api"
+                assert detect_backend() == "codex"
 
     def test_detect_backend_model_override_does_not_beat_cli(self):
         """ALEPH_SUB_QUERY_MODEL should not override CLI preference."""
@@ -426,126 +424,14 @@ class TestCliBackend:
         assert cmd[cmd.index("--effort") + 1] == "medium"
 
     @pytest.mark.asyncio
-    async def test_gemini_cli_extracts_response_from_json_output(self):
-        mock_proc = AsyncMock()
-        mock_proc.returncode = 0
-        payload = (
-            b"startup noise\n"
-            b'{"session_id":"abc","response":"Gemini response","stats":{}}'
-        )
-        mock_proc.communicate = AsyncMock(return_value=(payload, b""))
-
-        with patch("asyncio.create_subprocess_exec", return_value=mock_proc):
-            success, output = await run_cli_sub_query(
-                prompt="test prompt",
-                backend="gemini",
-            )
-
-        assert success is True
-        assert output == "Gemini response"
-
-    @pytest.mark.asyncio
-    async def test_gemini_cli_disables_sandbox_by_default(self):
-        mock_proc = AsyncMock()
-        mock_proc.returncode = 0
-        mock_proc.communicate = AsyncMock(return_value=(b"Gemini response", b""))
-
-        with patch("asyncio.create_subprocess_exec", return_value=mock_proc) as mock_exec:
-            success, output = await run_cli_sub_query(
-                prompt="test prompt",
-                backend="gemini",
-            )
-
-        assert success is True
-        assert output == "Gemini response"
-        cmd = mock_exec.call_args.args
-        assert cmd[:9] == (
-            "gemini",
-            "-y",
-            "--sandbox=false",
-            "--extensions",
-            "",
-            "-o",
-            "json",
-            "-p",
-            "test prompt",
+    async def test_removed_backend_returns_unknown_backend(self):
+        success, output = await run_cli_sub_query(
+            prompt="test prompt",
+            backend="gemini",  # type: ignore[arg-type]
         )
 
-    @pytest.mark.asyncio
-    async def test_gemini_cli_disables_extensions(self):
-        mock_proc = AsyncMock()
-        mock_proc.returncode = 0
-        mock_proc.communicate = AsyncMock(return_value=(b"Gemini response", b""))
-
-        with patch("asyncio.create_subprocess_exec", return_value=mock_proc) as mock_exec:
-            success, output = await run_cli_sub_query(
-                prompt="test prompt",
-                backend="gemini",
-                mcp_server_url="http://127.0.0.1:8765/mcp",
-                mcp_server_name="aleph_shared",
-            )
-
-        assert success is True
-        assert output == "Gemini response"
-        cmd = mock_exec.call_args.args
-        assert "--extensions" in cmd
-        idx = cmd.index("--extensions")
-        assert cmd[idx + 1] == ""
-
-    @pytest.mark.asyncio
-    async def test_gemini_cli_respects_sandbox_env_override(self):
-        mock_proc = AsyncMock()
-        mock_proc.returncode = 0
-        mock_proc.communicate = AsyncMock(return_value=(b"Gemini response", b""))
-
-        with patch.dict(os.environ, {"ALEPH_SUB_QUERY_GEMINI_SANDBOX": "true"}, clear=True):
-            with patch("asyncio.create_subprocess_exec", return_value=mock_proc) as mock_exec:
-                success, output = await run_cli_sub_query(
-                    prompt="test prompt",
-                    backend="gemini",
-                )
-
-        assert success is True
-        assert output == "Gemini response"
-        cmd = mock_exec.call_args.args
-        assert cmd[:9] == (
-            "gemini",
-            "-y",
-            "--sandbox=true",
-            "--extensions",
-            "",
-            "-o",
-            "json",
-            "-p",
-            "test prompt",
-        )
-
-    @pytest.mark.asyncio
-    async def test_gemini_tempfile_mode_disables_sandbox_by_default(self):
-        mock_proc = AsyncMock()
-        mock_proc.returncode = 0
-        mock_proc.communicate = AsyncMock(return_value=(b"Gemini response", b""))
-
-        with patch("asyncio.create_subprocess_exec", return_value=mock_proc) as mock_exec:
-            success, output = await run_cli_sub_query(
-                prompt="P" * 12_000,
-                backend="gemini",
-            )
-
-        assert success is True
-        assert output == "Gemini response"
-        cmd = mock_exec.call_args.args
-        assert cmd[:9] == (
-            "gemini",
-            "-y",
-            "--sandbox=false",
-            "--extensions",
-            "",
-            "-o",
-            "json",
-            "-p",
-            "",
-        )
+        assert success is False
+        assert "Unknown CLI backend" in output
 
     @pytest.mark.asyncio
     async def test_cli_context_slice_respects_max_context_chars(self):
@@ -910,4 +796,5 @@ class TestCliBackends:
         assert isinstance(CLI_BACKENDS, tuple)
         assert "claude" in CLI_BACKENDS
         assert "codex" in CLI_BACKENDS
-        assert "gemini" in CLI_BACKENDS
+        assert "gemini" not in CLI_BACKENDS
+        assert "kimi" not in CLI_BACKENDS
